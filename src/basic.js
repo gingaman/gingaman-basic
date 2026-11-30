@@ -25,7 +25,7 @@
     }
     out.push({k:'eof',v:null}); return out;
   }
-  const reserved=new Set('LET PRINT GOTO IF THEN FOR TO STEP NEXT REM END STOP'.split(' '));
+  const reserved=new Set('LET PRINT GOTO IF THEN FOR TO STEP NEXT REM END STOP INPUT CLS GOSUB RETURN'.split(' '));
   function statement(s) {
     if(/^REM(?:\s|$)/i.test(s)) return {op:'REM'};
     const a=tokens(s); let i=0;
@@ -58,6 +58,14 @@
         return {op:'PRINT',parts,trailing};
       }
       if(accept('GOTO')) return {op:'GOTO',target:expr()};
+      if(accept('GOSUB')) return {op:'GOSUB',target:expr()};
+      if(accept('RETURN')) return {op:'RETURN'};
+      if(accept('CLS')) return {op:'CLS'};
+      if(accept('INPUT')) {
+        let prompt='? ';
+        if(peek().k==='str') {prompt=take().v;expect(';');}
+        return {op:'INPUT',name:variable(),prompt};
+      }
       if(accept('IF')) {
         const condition=expr();expect('THEN');
         const action=peek().k==='num'?{op:'GOTO',target:expr()}:stmt(true);
@@ -98,7 +106,7 @@
       }
     });
     if(stack.length) fail('Line '+lines[stack.pop()].number+': FOR without NEXT');
-    return {version:1,lines};
+    return {version:2,lines};
   }
   // Presentation only: never round values in the variable store or comparisons.
   function formatNumber(n) {
@@ -130,11 +138,16 @@
   class VM {
     constructor(program,write=()=>{},options={}) {
       this.program=program;this.write=write;this.vars=new Map();this.loops=[];this.pc=0;this.steps=0;this.done=false;
+      this.waiting=null;this.calls=[];this.clear=options.clear??(()=>{});
+      this.maxCallDepth=options.maxCallDepth??256;
       this.limit=options.maxSteps??1000000;this.lineMap=new Map(program.lines.map((s,i)=>[s.number,i]));
     }
-    jump(target) {
+    destination(target) {
       if(!Number.isSafeInteger(target)||!this.lineMap.has(target)) fail('Unknown line '+target);
-      const dest=this.lineMap.get(target);
+      return this.lineMap.get(target);
+    }
+    jump(target) {
+      const dest=this.destination(target);
       this.loops=this.loops.filter(f=>dest>f.index&&dest<=f.next);this.pc=dest;
     }
     execute(s,index) {
@@ -145,6 +158,17 @@
         case 'LET':{const v=val(s.value);if(s.name.endsWith('$')?typeof v!=='string':typeof v!=='number') fail('Type mismatch');this.vars.set(s.name,v);break;}
         case 'PRINT':{let output='';for(const p of s.parts) {const v=val(p.value);output+=typeof v==='number'?formatNumber(v):v;if(p.separator===',') output+='\t';}this.write(output+(s.trailing?'':'\n'));break;}
         case 'GOTO':this.jump(numeric(val(s.target)));break;
+        case 'GOSUB':{
+          const dest=this.destination(numeric(val(s.target)));
+          if(this.calls.length>=this.maxCallDepth)fail('Subroutine depth limit reached');
+          this.calls.push({pc:this.pc,loops:this.loops});this.loops=[];this.pc=dest;break;
+        }
+        case 'RETURN':{
+          const frame=this.calls.pop();if(!frame)fail('RETURN without GOSUB');
+          this.pc=frame.pc;this.loops=frame.loops;break;
+        }
+        case 'CLS':this.clear();break;
+        case 'INPUT':this.waiting={name:s.name,prompt:s.prompt,line:this.program.lines[index].number};break;
         case 'IF':if(numeric(val(s.condition))!==0)this.execute(s.action,index);break;
         case 'FOR':{
           const start=numeric(val(s.start)),end=numeric(val(s.end)),step=numeric(val(s.step));if(step===0)fail('STEP cannot be zero');
@@ -161,15 +185,30 @@
       }
     }
     step() {
-      if(this.done||this.pc>=this.program.lines.length){this.done=true;return false;}
+      if(this.done)return false;
+      if(this.waiting)return true;
+      if(this.pc>=this.program.lines.length){this.done=true;return false;}
       const index=this.pc++, s=this.program.lines[index];
       try{if(++this.steps>this.limit)fail('Instruction limit reached');this.execute(s,index);}
       catch(e){this.done=true;fail('Line '+s.number+': '+e.message);}
-      if(this.pc>=this.program.lines.length)this.done=true;
+      if(!this.waiting&&this.pc>=this.program.lines.length)this.done=true;
       return !this.done;
     }
-    runSlice(n=500) {for(let i=0;i<n&&!this.done;i++)this.step();return !this.done;}
-    stop(){this.done=true;}
+    runSlice(n=500) {for(let i=0;i<n&&!this.done&&!this.waiting;i++)this.step();return !this.done;}
+    submitInput(text) {
+      if(this.done||!this.waiting)return {ok:false,error:'No input requested'};
+      if(typeof text!=='string'||text.length>4096||/[\r\n]/.test(text))return {ok:false,error:'Enter a single line of up to 4096 characters'};
+      const name=this.waiting.name;let value=text;
+      if(!name.endsWith('$')){
+        const raw=text.trim();
+        if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i.test(raw)||!Number.isFinite(Number(raw)))return {ok:false,error:'Enter a finite decimal number'};
+        value=Number(raw);
+      }
+      this.vars.set(name,value);this.waiting=null;
+      if(this.pc>=this.program.lines.length)this.done=true;
+      return {ok:true};
+    }
+    stop(){this.waiting=null;this.done=true;}
   }
   return {parse,VM};
 });

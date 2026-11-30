@@ -1,4 +1,4 @@
-# Gingaman BASIC v0.1.2
+# Gingaman BASIC v0.2.0
 
 A small, line-numbered BASIC dialect for HTML5 browsers, with a retro GNG OS editor. The first milestone is an interpreter; a compiler and sprite system are future extensions, not current features.
 
@@ -24,11 +24,12 @@ Open `index.html` in a modern browser, or serve the directory with any static we
 - `IF expression THEN line-number` or `IF expression THEN statement` conditionally executes (zero is false; nonzero is true).
 - `FOR I = start TO end [STEP increment]` and `NEXT [I]` support nesting and descending loops. Bounds and step are evaluated once. Loops with no matching iterations are skipped.
 - `REM` comments; `END` and `STOP` terminate execution.
+- INPUT accepts a single numeric or string variable and optional quoted prompt; execution suspends until valid input. CLS clears the display. GOSUB/RETURN support nested subroutines. See LANGUAGE.md for the host contract.
 - Arithmetic: `+ - * / ^`; comparison: `= <> < > <= >=`. Comparisons return -1 or 0. Parentheses and string concatenation are supported.
 
 Line numbers must be unique positive integers. One statement per line; source is sorted by line number. Names and keywords are case-insensitive. Uninitialised numeric/string variables default to zero/empty. This is a new BASIC dialect, not a claim of compatibility with BBC BASIC, Commodore BASIC or Microsoft BASIC.
 
-See [LANGUAGE.md](LANGUAGE.md) for normative v0.1.2 semantics, including right-associative exponentiation and PRINT-only rounding. The browser examples include the edge-case suite and a repeatable benchmark; elapsed browser time includes parsing and cooperative scheduling.
+See [LANGUAGE.md](LANGUAGE.md) for normative v0.2.0 semantics, including right-associative exponentiation and PRINT-only rounding. The browser examples include the edge-case suite and a repeatable benchmark; elapsed browser time includes parsing and cooperative scheduling.
 
 ## Architecture
 
@@ -43,7 +44,7 @@ BASIC source -> lexer -> parser -> AST -> interpreter VM -> host output
 ### Roadmap
 
 1. Interpreter and browser editor (v0.1).
-2. Add INPUT, CLS, GOSUB/RETURN, arrays, RND and a statement separator; introduce a host interface and language conformance tests.
+2. v0.2.0: INPUT, CLS, GOSUB/RETURN and an initial host interface. Next: arrays, RND, functions, logical operators and a statement separator.
 3. Define a bytecode IR and compiler, with parity tests against interpreter execution. Consider JavaScript or WebAssembly only after measuring performance.
 4. Add an HTML5 Canvas host, coordinate system, frame timing, keyboard/touch input and sprite atlas support. Design commands such as SPRITE, MOVE, COLLIDE and SOUND; settle syntax before implementation.
 5. Add programme export, debugger and example games.
