@@ -8,3 +8,7 @@
 - Test mobile and desktop browsers before publishing. Record failures and distinguish automated tests from manual QA.
 - Add graphics through an explicit host interface, not DOM access from the parser or VM. Preserve the AST as compiler input; define a separate lower-level IR when compilation begins.
 - Do not assume compatibility with another BASIC dialect or claim an unimplemented feature is working.
+
+- Maintain AGPL-3.0-only notices and the upstream contribution policy. Preserve the historical MIT notice; do not imply that earlier MIT rights are revoked.
+- Every distributed browser build must link to the corresponding source for that exact release. Update the version and source links before tagging or deploying; forks should point to their own corresponding source where applicable.
+- Keep independent user BASIC programmes separate from covered implementation code. Do not promise a compiler/runtime exception until it has been expressly approved and documented.

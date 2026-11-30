@@ -1,4 +1,4 @@
-# Gingaman BASIC v0.1
+# Gingaman BASIC v0.1.1
 
 A small, line-numbered BASIC dialect for HTML5 browsers, with a retro GNG OS editor. The first milestone is an interpreter; a compiler and sprite system are future extensions, not current features.
 
@@ -59,4 +59,14 @@ node --test tests/*.test.cjs
 
 Limits: a run executes at most one million statements and the browser caps output at 200,000 characters. These are deliberate safeguards. No JavaScript `eval` or `Function` is used. This is an initial prototype; browser/device testing and hostile-input hardening are still required before a public production release.
 
-Suggested GitHub repository: `gingaman/gingaman-basic`; suggested Gingaman route: `/tools/basic/`. Released under the MIT licence; see LICENSE.
+Repository: https://github.com/gingaman/gingaman-basic. Planned Gingaman route: `/tools/basic/`.
+
+## Licence
+
+Copyright (c) 2026 Gingaman. From v0.1.1, the project is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only); see [LICENSE](LICENSE).
+
+The initial v0.1 commit (`16b23e721d75ac45c6892fde2e4b3f8dd6f22de6`) was published under MIT. Rights already granted for that version remain unchanged; its notice is preserved in [LICENSES/MIT-v0.1.txt](LICENSES/MIT-v0.1.txt).
+
+Forks and commercial use are welcome. When conveying covered modifications, comply with AGPLv3; when operating a modified version that supports remote network interaction, section 13 requires offering its corresponding source to remote users. We encourage upstream pull requests, but the licence does not require them. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Independent BASIC programmes are not licensed under AGPL merely because they run on this interpreter. A future compiler/runtime that embeds covered implementation code may need an explicit runtime exception or separately licensed runtime. That exception is a design objective, not a permission granted today. Any separate commercial licensing of project code would require the necessary copyright permissions.

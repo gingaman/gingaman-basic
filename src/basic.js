@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Gingaman. SPDX-License-Identifier: AGPL-3.0-only */
 /* Gingaman BASIC — parser and cooperative interpreter. No browser dependencies. */
 (function(root, factory) {
   const api = factory();
