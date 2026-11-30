@@ -1,0 +1,181 @@
+<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gingaman BASIC</title><style>
+:root{color-scheme:dark;--bg:#0c110f;--panel:#141e19;--line:#344c3e;--ink:#a3f9af;--muted:#a2b5aa}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}main{max-width:1200px;margin:auto;padding:24px}h1{font-size:clamp(24px,4vw,38px);margin:0;letter-spacing:-1px}p{margin:4px 0 16px;color:var(--muted)}header{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:20px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}button,select{font:inherit;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:9px 15px;border-radius:4px;min-height:44px}button:hover,select:hover{border-color:var(--ink)}button:disabled{opacity:.45}#run{background:var(--ink);color:#102015;font-weight:bold}.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:6px;overflow:hidden}.label{display:block;padding:8px 12px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:1px}textarea,pre{display:block;width:100%;height:420px;min-height:250px;margin:0;padding:15px;background:#090f0b;color:var(--ink);border:0;font:inherit;font-size:16px;line-height:1.55;tab-size:4;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}textarea{resize:vertical;outline:none;white-space:pre;overflow-wrap:normal}textarea:focus{box-shadow:inset 0 0 0 1px var(--ink)}#status{margin:12px 0;color:var(--muted)}details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer}code{color:var(--ink)}@media(max-width:720px){main{padding:14px}.panels{grid-template-columns:1fr}textarea,pre{height:280px}}
+</style></head><body><main><header><h1>GINGAMAN BASIC <small style="font-size:14px;letter-spacing:0">v0.1</small></h1><p>GNG OS / Browser programming environment</p></header><div class="toolbar"><button id="run">RUN</button><button id="stop" disabled>STOP</button><button id="clear">CLEAR OUTPUT</button><button id="save">SAVE .BAS</button><button id="load">LOAD .BAS</button><input type="file" id="file" accept=".bas,.txt" hidden><select id="example" aria-label="Load example"><option value="">EXAMPLES</option><option value="hello">Hello world</option><option value="table">Times table</option><option value="loop">Countdown</option></select></div><div class="panels"><section class="panel"><label class="label" for="source">01 / PROGRAM EDITOR</label><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="BASIC program"></textarea></section><section class="panel"><div class="label">02 / TERMINAL OUTPUT</div><pre id="output" tabindex="0" aria-label="Program output"></pre></section></div><div id="status" role="status">READY.</div><details><summary>Language reference</summary><p>One statement per numbered line. Commands: LET, PRINT, GOTO, IF…THEN, FOR…TO…STEP, NEXT, REM, END, STOP. Variables are case-insensitive; use $ for strings. Operators: + - * / ^ = &lt;&gt; &lt; &gt; &lt;= &gt;=. PRINT supports commas (tabs) and semicolons (no spacing); a trailing separator suppresses the newline. Ctrl/⌘+Enter runs the program.</p></details></main><script>
+/* Gingaman BASIC — parser and cooperative interpreter. No browser dependencies. */
+(function(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.GingamanBasic = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+  'use strict';
+  const fail = m => { throw new Error(m); };
+  function tokens(s) {
+    const out=[]; let i=0;
+    while(i<s.length) {
+      if (/\s/.test(s[i])) {i++;continue;}
+      const rest=s.slice(i); let m;
+      if(s[i]==='"') {
+        m=/^"(?:[^"\n]|"")*"/.exec(rest);
+        if(!m) fail('Unterminated string');
+        out.push({k:'str',v:m[0].slice(1,-1).replace(/""/g,'"')});
+      } else if((m=/^(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?/i.exec(rest))) {
+        const v=Number(m[0]); if(!Number.isFinite(v)) fail('Invalid number'); out.push({k:'num',v});
+      } else if((m=/^[A-Z][A-Z0-9]*\$?/i.exec(rest))) out.push({k:'id',v:m[0].toUpperCase()});
+      else if((m=/^(?:<=|>=|<>|[+\-*/^=<>(),;])/.exec(rest))) out.push({k:'op',v:m[0]});
+      else fail('Unexpected character '+s[i]);
+      i+=m[0].length;
+    }
+    out.push({k:'eof',v:null}); return out;
+  }
+  const reserved=new Set('LET PRINT GOTO IF THEN FOR TO STEP NEXT REM END STOP'.split(' '));
+  function statement(s) {
+    if(/^REM(?:\s|$)/i.test(s)) return {op:'REM'};
+    const a=tokens(s); let i=0;
+    const peek=()=>a[i], take=()=>a[i++];
+    const is=v=>peek().k!=='str'&&peek().v===v;
+    const accept=v=>is(v)?(take(),true):false;
+    const expect=v=>{if(!accept(v)) fail('Expected '+v);};
+    const variable=()=>{const t=take();if(t.k!=='id'||reserved.has(t.v)) fail('Expected variable');return t.v;};
+    function expr(min=0) {
+      let t=take(), left;
+      if(t.k==='num'||t.k==='str') left={kind:'literal',value:t.v};
+      else if(t.k==='op'&&(t.v==='+'||t.v==='-')) left={kind:'unary',op:t.v,arg:expr(4)};
+      else if(t.k==='op'&&t.v==='(') {left=expr();expect(')');}
+      else if(t.k==='id'&&!reserved.has(t.v)) left={kind:'variable',name:t.v};
+      else fail('Expected expression');
+      const precedence={'=':1,'<>':1,'<':1,'>':1,'<=':1,'>=':1,'+':2,'-':2,'*':3,'/':3,'^':4};
+      while(peek().k==='op'&&precedence[peek().v]>=min) {
+        const op=take().v,p=precedence[op]; left={kind:'binary',op,left,right:expr(p+(op==='^'?0:1))};
+      }
+      return left;
+    }
+    function stmt(inIf=false) {
+      if(accept('LET')) {const name=variable();expect('=');return {op:'LET',name,value:expr()};}
+      if(accept('PRINT')) {
+        const parts=[]; let trailing=false;
+        while(peek().k!=='eof') {
+          parts.push({value:expr(),separator:null}); trailing=false;
+          if(is(',')||is(';')) {parts[parts.length-1].separator=take().v;trailing=true;} else break;
+        }
+        return {op:'PRINT',parts,trailing};
+      }
+      if(accept('GOTO')) return {op:'GOTO',target:expr()};
+      if(accept('IF')) {
+        const condition=expr();expect('THEN');
+        const action=peek().k==='num'?{op:'GOTO',target:expr()}:stmt(true);
+        if(['FOR','NEXT'].includes(action.op)) fail('FOR/NEXT cannot occur inside IF');
+        return {op:'IF',condition,action};
+      }
+      if(accept('FOR')) {
+        if(inIf) fail('FOR cannot occur inside IF');
+        const name=variable();if(name.endsWith('$')) fail('FOR requires numeric variable');
+        expect('=');const start=expr();expect('TO');const end=expr();const step=accept('STEP')?expr():{kind:'literal',value:1};
+        return {op:'FOR',name,start,end,step};
+      }
+      if(accept('NEXT')) return {op:'NEXT',name:peek().k==='eof'?null:variable()};
+      if(accept('END')||accept('STOP')) return {op:'END'};
+      fail('Unknown statement: '+(peek().v??'(empty)'));
+    }
+    const result=stmt();if(peek().k!=='eof') fail('Unexpected token '+peek().v);return result;
+  }
+  function parse(source) {
+    const lines=[], seen=new Set();
+    for(const [idx,raw] of source.split(/\r?\n/).entries()) {
+      if(!raw.trim()) continue;
+      const m=/^\s*(\d+)\s+(.+?)\s*$/.exec(raw);
+      if(!m) fail('Source line '+(idx+1)+': expected line number and statement');
+      const number=Number(m[1]);if(!Number.isSafeInteger(number)||number<=0) fail('Invalid line number '+m[1]);
+      if(seen.has(number)) fail('Duplicate line number '+number);seen.add(number);
+      try{lines.push({number,...statement(m[2])});}catch(e){fail('Line '+number+': '+e.message);}
+    }
+    lines.sort((a,b)=>a.number-b.number);
+    const stack=[];
+    lines.forEach((s,i)=>{
+      if(s.op==='FOR') stack.push(i);
+      if(s.op==='NEXT') {
+        if(!stack.length) fail('Line '+s.number+': NEXT without FOR');
+        const j=stack.pop(), f=lines[j];
+        if(s.name&&s.name!==f.name) fail('Line '+s.number+': NEXT variable does not match FOR');
+        f.next=i;s.forIndex=j;
+      }
+    });
+    if(stack.length) fail('Line '+lines[stack.pop()].number+': FOR without NEXT');
+    return {version:1,lines};
+  }
+  function numeric(v) {if(typeof v!=='number'||!Number.isFinite(v)) fail('Numeric value required');return v;}
+  function evaluate(node, vars) {
+    if(node.kind==='literal') return node.value;
+    if(node.kind==='variable') return vars.get(node.name)??(node.name.endsWith('$')?'':0);
+    if(node.kind==='unary') return numeric(node.op==='-'?-numeric(evaluate(node.arg,vars)):numeric(evaluate(node.arg,vars)));
+    const a=evaluate(node.left,vars), b=evaluate(node.right,vars);
+    switch(node.op) {
+      case '=':case '<>':case '<':case '>':case '<=':case '>=':
+        if(typeof a!==typeof b) fail('Type mismatch in comparison');
+        return ({'=':()=>a===b,'<>':()=>a!==b,'<':()=>a<b,'>':()=>a>b,'<=':()=>a<=b,'>=':()=>a>=b}[node.op]())?-1:0;
+      case '+':if(typeof a==='string'&&typeof b==='string') return a+b;return numeric(numeric(a)+numeric(b));
+      case '-':return numeric(numeric(a)-numeric(b));
+      case '*':return numeric(numeric(a)*numeric(b));
+      case '/':if(numeric(b)===0) fail('Division by zero');return numeric(numeric(a)/b);
+      case '^':return numeric(numeric(a)**numeric(b));
+      default:fail('Invalid operator');
+    }
+  }
+  class VM {
+    constructor(program,write=()=>{},options={}) {
+      this.program=program;this.write=write;this.vars=new Map();this.loops=[];this.pc=0;this.steps=0;this.done=false;
+      this.limit=options.maxSteps??1000000;this.lineMap=new Map(program.lines.map((s,i)=>[s.number,i]));
+    }
+    jump(target) {
+      if(!Number.isSafeInteger(target)||!this.lineMap.has(target)) fail('Unknown line '+target);
+      const dest=this.lineMap.get(target);
+      this.loops=this.loops.filter(f=>dest>f.index&&dest<=f.next);this.pc=dest;
+    }
+    execute(s,index) {
+      const val=n=>evaluate(n,this.vars);
+      switch(s.op) {
+        case 'REM':break;
+        case 'END':this.done=true;break;
+        case 'LET':{const v=val(s.value);if(s.name.endsWith('$')?typeof v!=='string':typeof v!=='number') fail('Type mismatch');this.vars.set(s.name,v);break;}
+        case 'PRINT':{let output='';for(const p of s.parts) {output+=String(val(p.value));if(p.separator===',') output+='\t';}this.write(output+(s.trailing?'':'\n'));break;}
+        case 'GOTO':this.jump(numeric(val(s.target)));break;
+        case 'IF':if(numeric(val(s.condition))!==0)this.execute(s.action,index);break;
+        case 'FOR':{
+          const start=numeric(val(s.start)),end=numeric(val(s.end)),step=numeric(val(s.step));if(step===0)fail('STEP cannot be zero');
+          this.vars.set(s.name,start);
+          if(step>0?start>end:start<end){this.pc=s.next+1;break;}
+          this.loops.push({index,next:s.next,name:s.name,end,step});break;
+        }
+        case 'NEXT':{
+          const f=this.loops[this.loops.length-1];if(!f||f.index!==s.forIndex)fail('NEXT without active FOR');
+          const v=numeric(numeric(this.vars.get(f.name))+f.step);this.vars.set(f.name,v);
+          if(f.step>0?v<=f.end:v>=f.end)this.pc=f.index+1;else this.loops.pop();break;
+        }
+        default:fail('Unknown instruction '+s.op);
+      }
+    }
+    step() {
+      if(this.done||this.pc>=this.program.lines.length){this.done=true;return false;}
+      const index=this.pc++, s=this.program.lines[index];
+      try{if(++this.steps>this.limit)fail('Instruction limit reached');this.execute(s,index);}
+      catch(e){this.done=true;fail('Line '+s.number+': '+e.message);}
+      if(this.pc>=this.program.lines.length)this.done=true;
+      return !this.done;
+    }
+    runSlice(n=500) {for(let i=0;i<n&&!this.done;i++)this.step();return !this.done;}
+    stop(){this.done=true;}
+  }
+  return {parse,VM};
+});
+
+</script><script>
+'use strict';
+const $=id=>document.getElementById(id), source=$('source'), output=$('output'), status=$('status');
+const examples={hello:'10 REM HELLO GINGAMAN\n20 LET NAME$ = "WORLD"\n30 PRINT "HELLO "; NAME$\n40 FOR I = 1 TO 5\n50 PRINT I; " SQUARED = "; I * I\n60 NEXT I\n70 END',table:'10 FOR I = 1 TO 12\n20 PRINT I; " X 7 = "; I * 7\n30 NEXT I\n40 END',loop:'10 LET X = 10\n20 PRINT X\n30 LET X = X - 1\n40 IF X > 0 THEN GOTO 20\n50 PRINT "LIFT OFF!"\n60 END'};
+source.value=examples.hello;let vm=null,generation=0,buffer='';
+try{const saved=localStorage.getItem('gingaman-basic-v01');if(saved!==null)source.value=saved;}catch(e){}
+source.addEventListener('input',()=>{try{localStorage.setItem('gingaman-basic-v01',source.value);}catch(e){}});
+function buttons(running){$('run').disabled=running;$('stop').disabled=!running;}
+function finish(message){status.textContent=message;buttons(false);}
+function run(){const g=++generation;output.textContent='';buffer='';try{vm=new GingamanBasic.VM(GingamanBasic.parse(source.value),s=>{if(buffer.length+s.length>200000)throw new Error('Output limit reached');buffer+=s;});}catch(e){finish('ERROR: '+e.message);return;}buttons(true);status.textContent='RUNNING…';function tick(){if(g!==generation)return;try{const more=vm.runSlice(250);output.textContent=buffer;output.scrollTop=output.scrollHeight;if(more)setTimeout(tick,0);else finish('READY. '+vm.steps+' instructions executed.');}catch(e){output.textContent=buffer;finish('ERROR: '+e.message);}}setTimeout(tick,0);}
+$('run').onclick=run;$('stop').onclick=()=>{generation++;vm?.stop();finish('STOPPED.');};$('clear').onclick=()=>{buffer='';output.textContent='';};$('example').onchange=e=>{if(examples[e.target.value]){source.value=examples[e.target.value];source.dispatchEvent(new Event('input'));}e.target.value='';};$('save').onclick=()=>{const url=URL.createObjectURL(new Blob([source.value],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='program.bas';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{const file=e.target.files[0];if(file){if(file.size>1000000){status.textContent='ERROR: File too large.';}else try{source.value=await file.text();source.dispatchEvent(new Event('input'));}catch(err){status.textContent='ERROR: '+err.message;}}e.target.value='';};document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!$('run').disabled)run();}});
+</script></body></html>

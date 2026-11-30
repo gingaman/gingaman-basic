@@ -1,0 +1,1 @@
+const fs=require('node:fs');const path=require('node:path');const root=__dirname;const engine=fs.readFileSync(path.join(root,'src/basic.js'),'utf8');const template=fs.readFileSync(path.join(root,'src/index.template.html'),'utf8');fs.writeFileSync(path.join(root,'index.html'),template.replace('/* ENGINE_PLACEHOLDER */',()=>engine));
