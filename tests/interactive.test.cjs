@@ -36,3 +36,11 @@ test('Cave demo reaches treasure',()=>{
  for(const n of ['2','1','7']){assert.equal(vm.submitInput(n).ok,true);vm.runSlice();}
  assert.equal(vm.done,true);assert.match(out(),/BAT CHASES YOU BACK!.*TREASURE FOUND!/s);
 });
+
+test('Cave explains incorrect keys and allows retry without false victory',()=>{
+ const {vm,out}=run(fs.readFileSync(path.join(__dirname,'../examples/cave.bas'),'utf8'));
+ for(const n of ['1','3']){assert.equal(vm.submitInput(n).ok,true);vm.runSlice();}
+ assert.equal(vm.waiting.line,120);assert.match(out(),/THE KEY DOESN'T FIT\./);assert.doesNotMatch(out(),/TREASURE FOUND/);
+ assert.equal(vm.submitInput('7').ok,true);vm.runSlice();
+ assert.equal(vm.done,true);assert.match(out(),/TREASURE FOUND!/);
+});

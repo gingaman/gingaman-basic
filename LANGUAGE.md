@@ -1,4 +1,4 @@
-# Gingaman BASIC language specification — v0.2.0
+# Gingaman BASIC language specification — v0.2.0.1
 
 This describes the implemented dialect, not compatibility with Microsoft, BBC or Commodore BASIC. The future compiler must match observable interpreter semantics.
 
