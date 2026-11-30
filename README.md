@@ -1,4 +1,4 @@
-# Gingaman BASIC v0.1.1
+# Gingaman BASIC v0.1.2
 
 A small, line-numbered BASIC dialect for HTML5 browsers, with a retro GNG OS editor. The first milestone is an interpreter; a compiler and sprite system are future extensions, not current features.
 
@@ -27,6 +27,8 @@ Open `index.html` in a modern browser, or serve the directory with any static we
 - Arithmetic: `+ - * / ^`; comparison: `= <> < > <= >=`. Comparisons return -1 or 0. Parentheses and string concatenation are supported.
 
 Line numbers must be unique positive integers. One statement per line; source is sorted by line number. Names and keywords are case-insensitive. Uninitialised numeric/string variables default to zero/empty. This is a new BASIC dialect, not a claim of compatibility with BBC BASIC, Commodore BASIC or Microsoft BASIC.
+
+See [LANGUAGE.md](LANGUAGE.md) for normative v0.1.2 semantics, including right-associative exponentiation and PRINT-only rounding. The browser examples include the edge-case suite and a repeatable benchmark; elapsed browser time includes parsing and cooperative scheduling.
 
 ## Architecture
 
@@ -60,6 +62,10 @@ node --test tests/*.test.cjs
 Limits: a run executes at most one million statements and the browser caps output at 200,000 characters. These are deliberate safeguards. No JavaScript `eval` or `Function` is used. This is an initial prototype; browser/device testing and hostile-input hardening are still required before a public production release.
 
 Repository: https://github.com/gingaman/gingaman-basic. Planned Gingaman route: `/tools/basic/`.
+
+## Benchmark
+
+Run `node benchmark.cjs` for five timed VM runs after one warm-up, excluding parsing, with checksum and instruction-count verification. The browser benchmark uses the same source but reports end-to-end elapsed time, including scheduling; do not compare those timings directly. No compiler exists yet.
 
 ## Licence
 

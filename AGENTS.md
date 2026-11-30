@@ -12,3 +12,5 @@
 - Maintain AGPL-3.0-only notices and the upstream contribution policy. Preserve the historical MIT notice; do not imply that earlier MIT rights are revoked.
 - Every distributed browser build must link to the corresponding source for that exact release. Update the version and source links before tagging or deploying; forks should point to their own corresponding source where applicable.
 - Keep independent user BASIC programmes separate from covered implementation code. Do not promise a compiler/runtime exception until it has been expressly approved and documented.
+
+- Treat LANGUAGE.md as normative. Interpreter and future compiler must pass the same conformance fixtures. Record new edge cases as regression tests. Preserve full numeric precision internally; formatting belongs to PRINT only. Benchmark equivalent workloads with checksum verification and report environment and timing scope.

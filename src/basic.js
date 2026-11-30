@@ -100,6 +100,15 @@
     if(stack.length) fail('Line '+lines[stack.pop()].number+': FOR without NEXT');
     return {version:1,lines};
   }
+  // Presentation only: never round values in the variable store or comparisons.
+  function formatNumber(n) {
+    const rounded=Number(n.toPrecision(15));
+    const abs=Math.abs(rounded);
+    // Choose notation after rounding, so values crossing a boundary are consistent.
+    return abs!==0&&(abs>=1e15||abs<1e-5)
+      ? rounded.toExponential().replace('e','E')
+      : String(rounded);
+  }
   function numeric(v) {if(typeof v!=='number'||!Number.isFinite(v)) fail('Numeric value required');return v;}
   function evaluate(node, vars) {
     if(node.kind==='literal') return node.value;
@@ -134,7 +143,7 @@
         case 'REM':break;
         case 'END':this.done=true;break;
         case 'LET':{const v=val(s.value);if(s.name.endsWith('$')?typeof v!=='string':typeof v!=='number') fail('Type mismatch');this.vars.set(s.name,v);break;}
-        case 'PRINT':{let output='';for(const p of s.parts) {output+=String(val(p.value));if(p.separator===',') output+='\t';}this.write(output+(s.trailing?'':'\n'));break;}
+        case 'PRINT':{let output='';for(const p of s.parts) {const v=val(p.value);output+=typeof v==='number'?formatNumber(v):v;if(p.separator===',') output+='\t';}this.write(output+(s.trailing?'':'\n'));break;}
         case 'GOTO':this.jump(numeric(val(s.target)));break;
         case 'IF':if(numeric(val(s.condition))!==0)this.execute(s.action,index);break;
         case 'FOR':{
